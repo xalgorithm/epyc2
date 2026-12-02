@@ -322,3 +322,41 @@ resource "kubernetes_ingress_v1" "radarr" {
   ]
 }
 
+# Mylar Ingress
+resource "kubernetes_ingress_v1" "mylar" {
+  metadata {
+    name      = "mylar"
+    namespace = "media"
+    labels = {
+      environment = "production"
+      project     = "epyc2"
+      managed-by  = "terraform"
+    }
+  }
+
+  spec {
+    ingress_class_name = "nginx"
+    rule {
+      host = var.mylar_host
+      http {
+        path {
+          path      = "/"
+          path_type = "Prefix"
+          backend {
+            service {
+              name = kubernetes_service.mylar.metadata[0].name
+              port {
+                number = 8090
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  depends_on = [
+    helm_release.ingress_nginx,
+    kubernetes_service.mylar
+  ]
+}
