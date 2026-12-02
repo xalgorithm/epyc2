@@ -547,3 +547,208 @@ resource "kubernetes_service" "radarr" {
   }
 }
 
+
+# =============================================================================
+# Mylar - Comic Book Manager
+# =============================================================================
+# Existing data is reused:
+#   /config        -> 192.168.0.2:/volume1/Apps/mylar (mylar.db, config.ini)
+#   /comics        -> 192.168.0.3:/mnt/red-nas/comics/Comics (library, destination_dir)
+#   /nzb-downloads -> 192.168.0.2:/volume2/Downloads/sabnzbd/comics (SABnzbd "comics" category)
+
+resource "kubernetes_deployment" "mylar" {
+  depends_on       = [kubernetes_namespace.media]
+  wait_for_rollout = false
+
+  metadata {
+    name      = "mylar"
+    namespace = "media"
+    labels = {
+      app         = "mylar"
+      environment = "production"
+      project     = "epyc2"
+      managed-by  = "terraform"
+    }
+  }
+
+  spec {
+    replicas = 1
+
+    # Single writer to mylar.db over NFS: never run two pods at once
+    strategy {
+      type = "Recreate"
+    }
+
+    selector {
+      match_labels = {
+        app = "mylar"
+      }
+    }
+
+    template {
+      metadata {
+        labels = {
+          app = "mylar"
+        }
+      }
+
+      spec {
+        # Security context for NFS access
+        security_context {
+          fs_group = 1000
+        }
+
+        # DNS configuration to work around Alpine/musl-libc DNS issues
+        dns_policy = "None"
+        dns_config {
+          nameservers = ["10.96.0.10", "1.1.1.1", "8.8.8.8"]
+          searches    = ["media.svc.cluster.local", "svc.cluster.local", "cluster.local"]
+          option {
+            name  = "ndots"
+            value = "5"
+          }
+        }
+
+        container {
+          name  = "mylar"
+          image = "lscr.io/linuxserver/mylar3:${var.mylar_image_tag}"
+
+          env {
+            name  = "PUID"
+            value = "1000"
+          }
+
+          env {
+            name  = "PGID"
+            value = "1000"
+          }
+
+          env {
+            name  = "TZ"
+            value = "America/Los_Angeles"
+          }
+
+          port {
+            container_port = 8090
+            name           = "http"
+          }
+
+          resources {
+            requests = {
+              cpu    = "500m"
+              memory = "1Gi"
+            }
+            limits = {
+              cpu    = "2000m"
+              memory = "4Gi"
+            }
+          }
+
+          volume_mount {
+            name       = "mylar-config"
+            mount_path = "/config"
+          }
+
+          volume_mount {
+            name       = "mylar-comics"
+            mount_path = "/comics"
+          }
+
+          volume_mount {
+            name       = "nzb-downloads"
+            mount_path = "/nzb-downloads"
+          }
+
+          volume_mount {
+            name       = "mylar-downloads"
+            mount_path = "/downloads"
+          }
+
+          # Large library scans can block the web UI, so probes are lenient
+          liveness_probe {
+            tcp_socket {
+              port = 8090
+            }
+            initial_delay_seconds = 60
+            period_seconds        = 30
+            timeout_seconds       = 10
+            failure_threshold     = 10
+          }
+
+          readiness_probe {
+            http_get {
+              path = "/"
+              port = 8090
+            }
+            initial_delay_seconds = 30
+            period_seconds        = 20
+            timeout_seconds       = 15
+            failure_threshold     = 10
+          }
+        }
+
+        volume {
+          name = "mylar-config"
+          nfs {
+            server = "192.168.0.2"
+            path   = "/volume1/Apps/mylar"
+          }
+        }
+
+        volume {
+          name = "mylar-comics"
+          nfs {
+            server = "192.168.0.3"
+            path   = "/mnt/red-nas/comics/Comics"
+          }
+        }
+
+        volume {
+          name = "nzb-downloads"
+          nfs {
+            server = "192.168.0.2"
+            path   = "/volume2/Downloads/sabnzbd/comics"
+          }
+        }
+
+        volume {
+          name = "mylar-downloads"
+          nfs {
+            server = var.nfs_storage_server
+            path   = "${var.nfs_storage_path}/mylar-downloads"
+          }
+        }
+      }
+    }
+  }
+}
+
+resource "kubernetes_service" "mylar" {
+  depends_on = [kubernetes_deployment.mylar]
+
+  metadata {
+    name      = "mylar"
+    namespace = "media"
+    labels = {
+      app         = "mylar"
+      environment = "production"
+      project     = "epyc2"
+      managed-by  = "terraform"
+    }
+  }
+
+  spec {
+    type = "ClusterIP"
+
+    selector = {
+      app = "mylar"
+    }
+
+    port {
+      name        = "http"
+      port        = 8090
+      target_port = 8090
+      protocol    = "TCP"
+    }
+  }
+}

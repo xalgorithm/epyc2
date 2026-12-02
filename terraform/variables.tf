@@ -410,3 +410,15 @@ variable "immich_db_password" {
   type        = string
   sensitive   = true
 }
+
+variable "mylar_host" {
+  description = "Hostname for Mylar Ingress"
+  type        = string
+  default     = "mylar.home"
+}
+
+variable "mylar_image_tag" {
+  description = "Pinned linuxserver/mylar3 image tag"
+  type        = string
+  default     = "v0.11.0-ls282"
+}
