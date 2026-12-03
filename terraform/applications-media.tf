@@ -37,6 +37,11 @@ resource "kubernetes_deployment" "sabnzbd" {
   spec {
     replicas = 1
 
+    # Single writer to the SABnzbd queue/history over NFS: never run two pods at once
+    strategy {
+      type = "Recreate"
+    }
+
     selector {
       match_labels = {
         app = "sabnzbd"
@@ -56,19 +61,33 @@ resource "kubernetes_deployment" "sabnzbd" {
           fs_group = 1000
         }
 
+        # DNS configuration to work around Alpine/musl-libc DNS issues: the node
+        # search domain xalg.im answers NODATA for every name, which stops musl
+        # lookups (e.g. news.giganews.com) before the real name is tried
+        dns_policy = "None"
+        dns_config {
+          nameservers = ["10.96.0.10", "1.1.1.1", "8.8.8.8"]
+          searches    = ["media.svc.cluster.local", "svc.cluster.local", "cluster.local"]
+          option {
+            name  = "ndots"
+            value = "5"
+          }
+        }
+
         container {
           name  = "sabnzbd"
-          image = "bmoorman/sabnzbd:latest"
+          image = "lscr.io/linuxserver/sabnzbd:${var.sabnzbd_image_tag}"
 
           # Environment variables
           env {
-            name  = "SABNZBD_UID"
+            name  = "PUID"
             value = "1000"
           }
 
           env {
-            name  = "SABNZBD_GID"
-            value = "1000"
+            # Synology NFS ACLs grant access through the "users" group (gid 100)
+            name  = "PGID"
+            value = "100"
           }
 
           env {

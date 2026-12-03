@@ -422,3 +422,9 @@ variable "mylar_image_tag" {
   type        = string
   default     = "v0.11.0-ls282"
 }
+
+variable "sabnzbd_image_tag" {
+  description = "Pinned linuxserver/sabnzbd image tag"
+  type        = string
+  default     = "5.1.3-ls283"
+}
