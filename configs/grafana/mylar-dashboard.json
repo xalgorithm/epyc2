@@ -1,0 +1,550 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Comics downloaded per day by Mylar, from a 10-minute snapshot of mylar.db",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Downloaded today",
+      "description": "Issues post-processed into the library since local midnight (America/Los_Angeles).",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mylar-sqlite"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mylar-sqlite"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT COUNT(*) AS \"Downloaded today\" FROM grabs WHERE status = 'Post-Processed' AND day = (SELECT today FROM snapshot_meta)",
+          "queryText": "SELECT COUNT(*) AS \"Downloaded today\" FROM grabs WHERE status = 'Post-Processed' AND day = (SELECT today FROM snapshot_meta)",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Average per day (last 7 days)",
+      "description": "Post-processed issues over the last 7 local days, including today, divided by 7.",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mylar-sqlite"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mylar-sqlite"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT ROUND(COUNT(*) / 7.0, 1) AS \"Per day\" FROM grabs WHERE status = 'Post-Processed' AND day > date((SELECT today FROM snapshot_meta), '-7 days')",
+          "queryText": "SELECT ROUND(COUNT(*) / 7.0, 1) AS \"Per day\" FROM grabs WHERE status = 'Post-Processed' AND day > date((SELECT today FROM snapshot_meta), '-7 days')",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Downloaded in selected range",
+      "description": "Post-processed issues inside the dashboard time range.",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mylar-sqlite"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mylar-sqlite"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT COUNT(*) AS \"Downloaded\" FROM grabs WHERE status = 'Post-Processed' AND ts >= $__from / 1000 AND ts < $__to / 1000",
+          "queryText": "SELECT COUNT(*) AS \"Downloaded\" FROM grabs WHERE status = 'Post-Processed' AND ts >= $__from / 1000 AND ts < $__to / 1000",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Snapshot age",
+      "description": "Time since the mylar-snapshot sidecar last copied mylar.db. It refreshes every 10 minutes; orange or red means the sidecar cannot read the NFS share (check its logs).",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mylar-sqlite"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1800
+              },
+              {
+                "color": "red",
+                "value": 3600
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mylar-sqlite"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT CAST(strftime('%s', 'now') AS INTEGER) - taken_at AS \"Age\" FROM snapshot_meta",
+          "queryText": "SELECT CAST(strftime('%s', 'now') AS INTEGER) - taken_at AS \"Age\" FROM snapshot_meta",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Comics per day",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mylar-sqlite"
+      },
+      "description": "Downloaded = post-processed into the library. Grabbed = snatched from a provider (a grab can fail or be retried, so it usually runs a little higher). Days are local days in America/Los_Angeles.",
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 4
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "sum",
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 1,
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Downloaded"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Grabbed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mylar-sqlite"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT day_start AS time, SUM(status = 'Post-Processed') AS \"Downloaded\", SUM(status = 'Snatched') AS \"Grabbed\" FROM grabs WHERE day_start + 86400 > $__from / 1000 AND day_start < $__to / 1000 GROUP BY day_start ORDER BY day_start",
+          "queryText": "SELECT day_start AS time, SUM(status = 'Post-Processed') AS \"Downloaded\", SUM(status = 'Snatched') AS \"Grabbed\" FROM grabs WHERE day_start + 86400 > $__from / 1000 AND day_start < $__to / 1000 GROUP BY day_start ORDER BY day_start",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Top series in selected range",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mylar-sqlite"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 15
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Issues",
+            "desc": true
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mylar-sqlite"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT comic AS \"Series\", COUNT(*) AS \"Issues\" FROM grabs WHERE status = 'Post-Processed' AND ts >= $__from / 1000 AND ts < $__to / 1000 GROUP BY comic ORDER BY 2 DESC LIMIT 20",
+          "queryText": "SELECT comic AS \"Series\", COUNT(*) AS \"Issues\" FROM grabs WHERE status = 'Post-Processed' AND ts >= $__from / 1000 AND ts < $__to / 1000 GROUP BY comic ORDER BY 2 DESC LIMIT 20",
+          "timeColumns": []
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "bargauge",
+      "title": "Grabs by provider in selected range",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mylar-sqlite"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 15
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Grabs$/",
+          "values": true
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "color": {
+            "mode": "continuous-GrYlRd"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mylar-sqlite"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT COALESCE(provider, 'Unknown') AS \"Provider\", COUNT(*) AS \"Grabs\" FROM grabs WHERE status = 'Snatched' AND ts >= $__from / 1000 AND ts < $__to / 1000 GROUP BY 1 ORDER BY 2 DESC",
+          "queryText": "SELECT COALESCE(provider, 'Unknown') AS \"Provider\", COUNT(*) AS \"Grabs\" FROM grabs WHERE status = 'Snatched' AND ts >= $__from / 1000 AND ts < $__to / 1000 GROUP BY 1 ORDER BY 2 DESC",
+          "timeColumns": []
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Latest downloads",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mylar-sqlite"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 25
+      },
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mylar-sqlite"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT ts AS \"Time\", comic AS \"Series\", issue AS \"Issue\" FROM grabs WHERE status = 'Post-Processed' ORDER BY ts DESC LIMIT 50",
+          "queryText": "SELECT ts AS \"Time\", comic AS \"Series\", issue AS \"Issue\" FROM grabs WHERE status = 'Post-Processed' ORDER BY ts DESC LIMIT 50",
+          "timeColumns": [
+            "Time"
+          ]
+        }
+      ]
+    }
+  ],
+  "refresh": "10m",
+  "schemaVersion": 36,
+  "style": "dark",
+  "tags": [
+    "mylar",
+    "comics",
+    "media",
+    "homelab"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Mylar Comic Downloads",
+  "uid": "mylar-downloads",
+  "version": 1
+}

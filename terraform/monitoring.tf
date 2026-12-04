@@ -161,6 +161,31 @@ resource "kubernetes_config_map" "grafana_dashboards" {
 
     # Immich Photo Management
     "immich-dashboard.json" = file("${path.root}/../configs/grafana/immich-dashboard.json")
+
+    # Mylar comic downloads (SQLite snapshot of mylar.db)
+    "mylar-dashboard.json" = file("${path.root}/../configs/grafana/mylar-dashboard.json")
+  }
+}
+
+# Mylar snapshot sidecar script
+# Copies Mylar's `snatched` table out of mylar.db into a small local SQLite
+# file every 10 minutes, so Grafana never holds locks on the live database.
+resource "kubernetes_config_map" "grafana_mylar_snapshot" {
+  depends_on = [kubernetes_namespace.monitoring]
+
+  metadata {
+    name      = "grafana-mylar-snapshot"
+    namespace = "monitoring"
+    labels = {
+      app         = "grafana"
+      environment = "production"
+      project     = "epyc2"
+      managed-by  = "terraform"
+    }
+  }
+
+  data = {
+    "mylar-snapshot.py" = file("${path.root}/../configs/grafana/mylar-snapshot.py")
   }
 }
 
@@ -997,6 +1022,7 @@ resource "kubernetes_deployment" "grafana" {
     kubernetes_config_map.grafana_datasources,
     kubernetes_config_map.grafana_dashboard_provisioning,
     kubernetes_config_map.grafana_dashboards,
+    kubernetes_config_map.grafana_mylar_snapshot,
     kubernetes_persistent_volume_claim.grafana_storage[0],
     null_resource.validate_service_data
   ]
@@ -1039,6 +1065,9 @@ resource "kubernetes_deployment" "grafana" {
           run_as_user  = 472
           run_as_group = 472
           fs_group     = 472
+          # gid 100 (Synology "users") is what grants the mylar-snapshot
+          # sidecar access to the Mylar NFS share; Mylar itself runs with it
+          supplemental_groups = [100]
         }
 
         init_container {
@@ -1090,9 +1119,11 @@ resource "kubernetes_deployment" "grafana" {
             value = "admin"
           }
 
+          # frser-sqlite-datasource pinned to 3.1.0: the 4.x line targets
+          # current Grafana, while this pod still runs Grafana 8.5
           env {
             name  = "GF_INSTALL_PLUGINS"
-            value = "grafana-piechart-panel"
+            value = "grafana-piechart-panel,frser-sqlite-datasource 3.1.0"
           }
 
           env {
@@ -1131,6 +1162,12 @@ resource "kubernetes_deployment" "grafana" {
             mount_path = "/var/lib/grafana/dashboards"
           }
 
+          volume_mount {
+            name       = "mylar-snapshot"
+            mount_path = "/var/lib/mylar-snapshot"
+            read_only  = true
+          }
+
           readiness_probe {
             http_get {
               path = "/api/health"
@@ -1146,6 +1183,124 @@ resource "kubernetes_deployment" "grafana" {
             initial_delay_seconds = 60
             timeout_seconds       = 30
             failure_threshold     = 10
+          }
+        }
+
+        # Mylar snapshot sidecar: reads mylar.db read-only over NFS and writes
+        # /snapshot/mylar-stats.db for the "Mylar" SQLite datasource
+        container {
+          name    = "mylar-snapshot"
+          image   = "python:3.13-alpine3.22"
+          command = ["python3", "-u", "/scripts/mylar-snapshot.py"]
+
+          env {
+            name  = "MYLAR_DB"
+            value = "/mylar/mylar/mylar.db"
+          }
+
+          env {
+            name  = "SNAPSHOT_DB"
+            value = "/snapshot/mylar-stats.db"
+          }
+
+          env {
+            name  = "HEARTBEAT_FILE"
+            value = "/snapshot/.heartbeat"
+          }
+
+          # Must match Mylar's TZ: mylar.db stores naive local timestamps
+          env {
+            name  = "MYLAR_TZ"
+            value = "America/Los_Angeles"
+          }
+
+          env {
+            name  = "INTERVAL_SECONDS"
+            value = "600"
+          }
+
+          resources {
+            requests = {
+              cpu    = "10m"
+              memory = "32Mi"
+            }
+            limits = {
+              cpu    = "200m"
+              memory = "128Mi"
+            }
+          }
+
+          # Run as Mylar's PUID/PGID, matching how Mylar reads the share (the
+          # pod-level supplemental group 100 is what the Synology ACL checks).
+          # The pod fs_group (472) is still added as a supplementary group, so
+          # the snapshot volume stays writable and Grafana can read it
+          security_context {
+            run_as_user                = 1000
+            run_as_group               = 1000
+            allow_privilege_escalation = false
+            read_only_root_filesystem  = true
+          }
+
+          volume_mount {
+            name       = "mylar-snapshot-script"
+            mount_path = "/scripts"
+            read_only  = true
+          }
+
+          volume_mount {
+            name       = "mylar-config"
+            mount_path = "/mylar"
+            read_only  = true
+          }
+
+          volume_mount {
+            name       = "mylar-snapshot"
+            mount_path = "/snapshot"
+          }
+
+          # Ready once the shared volume is mounted. This deliberately does not
+          # depend on mylar.db, so an NFS hiccup never takes Grafana out of
+          # its Service; snapshot freshness is shown on the dashboard instead
+          readiness_probe {
+            exec {
+              command = ["test", "-d", "/snapshot"]
+            }
+            period_seconds = 30
+          }
+
+          # The loop updates the heartbeat every 10 minutes whether or not the
+          # snapshot succeeded; restart only if the loop itself has hung
+          liveness_probe {
+            exec {
+              command = ["sh", "-c", "test -n \"$(find /snapshot/.heartbeat -mmin -30)\""]
+            }
+            initial_delay_seconds = 60
+            period_seconds        = 300
+            failure_threshold     = 2
+          }
+        }
+
+        volume {
+          name = "mylar-snapshot-script"
+          config_map {
+            name = kubernetes_config_map.grafana_mylar_snapshot.metadata[0].name
+          }
+        }
+
+        # Same share Mylar mounts at /config (see applications-media.tf)
+        volume {
+          name = "mylar-config"
+          nfs {
+            server    = "192.168.0.2"
+            path      = "/volume1/Apps/mylar"
+            read_only = true
+          }
+        }
+
+        volume {
+          name = "mylar-snapshot"
+          empty_dir {
+            size_limit = "64Mi"
           }
         }
 

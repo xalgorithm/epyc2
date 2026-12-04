@@ -16,5 +16,16 @@ datasources:
   access: proxy
   url: http://loki:3100
   editable: true
+# Snapshot of Mylar's download history, written by the mylar-snapshot sidecar
+# (configs/grafana/mylar-snapshot.py). Never points at the live mylar.db.
+- name: Mylar
+  uid: mylar-sqlite
+  type: frser-sqlite-datasource
+  access: proxy
+  editable: true
+  jsonData:
+    path: /var/lib/mylar-snapshot/mylar-stats.db
+    pathPrefix: "file:"
+    pathOptions: mode=ro
 # Note: Nest PostgreSQL datasource must be configured manually in Grafana UI
 # after deployment, as the password is stored in configs/nest/.env
