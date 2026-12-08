@@ -47,8 +47,8 @@ curl -s -u KEY:SECRET --resolve home.xalg.im:443:192.168.0.1 \
 ```
 
 Expect JSON, not 401/403 or HTML. Repeat for the leases endpoint matching your
-DHCP server (`/api/kea/leases4/search` for Kea, or the ISC leases search
-endpoint for ISC).
+DHCP server (`/api/kea/leases4/search` for Kea, or
+`/api/dhcpv4/leases/searchLease` for ISC).
 
 ## Scanner metrics exposure
 
