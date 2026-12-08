@@ -9,7 +9,7 @@ In OPNsense: System > Access > Users, add user `netscan-ro`.
 - Give it only these privileges:
   - Diagnostics: ARP Table
   - Diagnostics: NDP Table
-  - Services: DHCP leases (use the Kea equivalent if Kea is the DHCP server)
+  - The lease privilege matching your DHCP server (see "DHCP server" below)
 - Open the user and create an API key (the key/secret file downloads once).
 
 Put the key and secret in the untracked `terraform/netscan.auto.tfvars`
@@ -19,6 +19,42 @@ Put the key and secret in the untracked `terraform/netscan.auto.tfvars`
 netscan_opnsense_key    = "<key>"
 netscan_opnsense_secret = "<secret>"
 ```
+
+## DHCP server and lease privilege
+
+Check which DHCP server OPNsense runs: Services > ISC DHCPv4, Kea DHCP, or
+Dnsmasq DNS & DHCP. Grant the matching lease privilege (ISC: "Services: DHCP
+leases"; Kea: the Kea leases privilege).
+
+The scanner calls `/api/kea/leases4/search` first and falls back to the ISC
+endpoint only on HTTP 404. A 403 (missing Kea privilege) is not a fallback:
+leases are skipped with only a log line. Dnsmasq DHCP leases are NOT supported
+by scanner 0.1.1; with Dnsmasq, hostnames come only from PTR/mDNS/NetBIOS.
+
+## Hostname accepted by the OPNsense GUI
+
+The scanner sends `Host: home.xalg.im` to 192.168.0.1:443. The OPNsense web GUI
+rejects unknown hostnames (DNS-rebind / HTTP_REFERER checks) unless
+`home.xalg.im` is the system hostname+domain or is listed under System >
+Settings > Administration > Alternate Hostnames. Confirm or add it. The Let's
+Encrypt certificate must also cover `home.xalg.im`.
+
+## Manual test from a LAN machine
+
+```
+curl -s -u KEY:SECRET --resolve home.xalg.im:443:192.168.0.1 \
+  https://home.xalg.im/api/diagnostics/interface/getArp | head -c 300
+```
+
+Expect JSON, not 401/403 or HTML. Repeat for the leases endpoint matching your
+DHCP server (`/api/kea/leases4/search` for Kea, or the ISC leases search
+endpoint for ISC).
+
+## Scanner metrics exposure
+
+The scanner's `/metrics` and `/healthz` on 192.168.0.33:9464 are
+unauthenticated and LAN-reachable (device and CVE counts); accepted for a
+LAN-only deployment.
 
 ## 2. No certificate pin
 

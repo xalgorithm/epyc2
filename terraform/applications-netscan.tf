@@ -213,9 +213,12 @@ resource "kubernetes_deployment" "netscan_scanner" {
             mount_path = "/tmp"
           }
 
+          # Memory sized for the first-night NVD full sync, which parses
+          # 2000-CVE pages as serde_json::Value and overlaps the deep batch
+          # (the nmap child shares this limit).
           resources {
-            requests = { cpu = "100m", memory = "128Mi" }
-            limits   = { cpu = "1", memory = "512Mi" }
+            requests = { cpu = "100m", memory = "256Mi" }
+            limits   = { cpu = "1", memory = "1Gi" }
           }
 
           liveness_probe {
@@ -243,7 +246,9 @@ resource "kubernetes_deployment" "netscan_scanner" {
 
         volume {
           name = "tmp"
-          empty_dir {}
+          empty_dir {
+            size_limit = "1Gi"
+          }
         }
       }
     }
