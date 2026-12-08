@@ -21,12 +21,6 @@ locals {
   netscan_db_host = "netscan-postgres.${local.netscan_namespace}.svc"
   netscan_pgdata  = "/var/lib/postgresql/data/pgdata"
 
-  # Superuser (postgres) password. The official entrypoint refuses to init
-  # without one; it is used only at first init (local socket access is trust,
-  # TCP needs this password). Derived from the 64+ char cipher pass so no
-  # extra secret has to be managed; Terraform keeps it marked sensitive.
-  netscan_db_superuser_password = sha256("netscan-postgres-superuser:${var.netscan_pgbackrest_cipher_pass}")
-
   # Must stay in step with docker/postgres/test/pgbackrest.conf in netscan2.
   # The cipher passphrase is never in this file: it comes only from
   # PGBACKREST_REPO1_CIPHER_PASS.
@@ -68,7 +62,7 @@ resource "kubernetes_secret" "netscan_db" {
 
   # In-cluster only; the NetworkPolicy restricts who can reach 5432.
   data = {
-    "superuser-password" = local.netscan_db_superuser_password
+    "superuser-password" = var.netscan_db_superuser_password
     "owner-password"     = var.netscan_db_owner_password
     "web-password"       = var.netscan_db_web_password
     "backup-password"    = var.netscan_db_backup_password
@@ -240,6 +234,8 @@ resource "kubernetes_stateful_set" "netscan_postgres" {
             "-c", "archive_command=pgbackrest --stanza=netscan archive-push %p",
             "-c", "wal_level=replica",
             "-c", "max_wal_size=1GB",
+            # Archive at least every 5 min so a quiet DB still has a bounded RPO.
+            "-c", "archive_timeout=300",
           ]
 
           port {
@@ -729,9 +725,10 @@ resource "kubernetes_stateful_set" "netscan_postgres" {
 # NOTE: energon runs flannel, which does NOT enforce NetworkPolicy. These
 # policies document intent and take effect only once a policy-capable CNI
 # (Calico, Cilium, or flannel+kube-router netpol) is installed. With such a
-# CNI, traffic from a hostNetwork pod on another node usually arrives from
-# that node's tunnel/pod-CIDR address rather than 192.168.0.33, so revisit
-# the scanner ipBlock when enforcement is turned on.
+# CNI, traffic from the hostNetwork scanner on wheeljack to this pod on
+# another node will likely arrive from wheeljack's pod-CIDR tunnel address
+# (e.g. flannel.1 10.244.2.0), not 192.168.0.33, so the ipBlock below MUST
+# be revisited when enforcement is turned on.
 
 resource "kubernetes_network_policy" "netscan_postgres_ingress" {
   metadata {

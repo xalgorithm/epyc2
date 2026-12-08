@@ -16,6 +16,12 @@ variable "netscan_postgres_image_tag" {
 
 # --- Database credentials -----------------------------------------------------
 
+variable "netscan_db_superuser_password" {
+  description = "Password for the postgres superuser (POSTGRES_PASSWORD; used by the entrypoint at first init and for TCP superuser login)"
+  type        = string
+  sensitive   = true
+}
+
 variable "netscan_db_owner_password" {
   description = "Password for netscan_owner (owns the netscan database; used by the scanner for migrations)"
   type        = string
