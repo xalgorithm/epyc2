@@ -11,7 +11,7 @@
 variable "netscan_postgres_image_tag" {
   description = "Tag of the netscan-postgres image (postgres + pgBackRest + backup scripts) in the in-cluster registry"
   type        = string
-  default     = "16.6-2"
+  default     = "16.6-3"
 }
 
 # --- Database credentials -----------------------------------------------------

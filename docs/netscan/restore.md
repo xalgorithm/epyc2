@@ -82,7 +82,7 @@ spec:
       volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
   containers:
     - name: restore
-      image: 192.168.0.32:30500/netscan-postgres:16.6-2
+      image: 192.168.0.32:30500/netscan-postgres:16.6-3
       command: ["sleep", "infinity"]
       env:
         - name: PGBACKREST_REPO1_CIPHER_PASS

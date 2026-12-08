@@ -3,11 +3,17 @@
 # Run as root on every Kubernetes node. Safe to re-run.
 #
 #   sudo ./containerd-trust-registry.sh [registry] [test-image]
-#   sudo ./containerd-trust-registry.sh 192.168.0.32:30500 netscan-postgres:16.6-2
+#   sudo ./containerd-trust-registry.sh 192.168.0.32:30500 netscan-postgres:16.6-3
 #
-# It writes /etc/containerd/certs.d/<registry>/hosts.toml and, only if the
-# CRI registry config_path is empty, points it at /etc/containerd/certs.d and
-# restarts containerd (running containers are not affected).
+# It writes /etc/containerd/certs.d/<registry>/hosts.toml and sets the CRI
+# registry config_path to exactly /etc/containerd/certs.d, then restarts
+# containerd if that changed (running containers are not affected).
+#
+# Why exactly one directory: the containerd 2.x default is
+# '/etc/containerd/certs.d:/etc/docker/certs.d'. With /etc/docker/certs.d
+# absent, containerd 2.2.1's CRI image pulls ignored hosts.toml and kept
+# using HTTPS ("server gave HTTP response to HTTPS client"), while
+# `ctr --hosts-dir /etc/containerd/certs.d` pulled fine.
 
 REGISTRY="${1:-192.168.0.32:30500}"
 TEST_IMAGE="${2:-}"
@@ -29,22 +35,28 @@ ensure_config_path() {
     if [ ! -f "$CONFIG" ]; then
         fail "$CONFIG not found"
     fi
-    if grep -Eq '^\s*config_path\s*=\s*["'\''][^"'\'']+["'\'']' "$CONFIG"; then
-        echo "config_path already set:"
-        grep -En '^\s*config_path\s*=' "$CONFIG"
+    # Line number of config_path inside the CRI registry table (v2 or v3 config).
+    local line
+    line="$(awk '
+        /^[[:space:]]*\[/ { in_reg = ($0 ~ /cri.*\.registry\]/) }
+        in_reg && /^[[:space:]]*config_path[[:space:]]*=/ { print NR; exit }
+    ' "$CONFIG")"
+    if [ -z "$line" ]; then
+        fail "no config_path in the CRI registry table of $CONFIG; add config_path = '$CERTS_DIR' there by hand"
+    fi
+    if sed -n "${line}p" "$CONFIG" | grep -Eq "=[[:space:]]*[\"']$CERTS_DIR[\"'][[:space:]]*$"; then
+        echo "CRI registry config_path already $CERTS_DIR (line $line)"
         CHANGED=0
         return 0
     fi
-    if ! grep -Eq '^\s*config_path\s*=\s*(""|'\'''\'')' "$CONFIG"; then
-        fail "no config_path line in $CONFIG; add config_path = \"$CERTS_DIR\" under the CRI registry section by hand"
-    fi
+    echo "CRI registry config_path was: $(sed -n "${line}p" "$CONFIG" | sed 's/^[[:space:]]*//')"
     if ! cp -p "$CONFIG" "$CONFIG.bak.$(date +%Y%m%d%H%M%S)"; then
         fail "could not back up $CONFIG"
     fi
-    if ! sed -Ei "s#^(\s*config_path\s*=\s*)(\"\"|'')#\1\"$CERTS_DIR\"#" "$CONFIG"; then
+    if ! sed -i "${line}s#=.*#= '$CERTS_DIR'#" "$CONFIG"; then
         fail "could not set config_path in $CONFIG"
     fi
-    echo "set config_path = \"$CERTS_DIR\" (backup kept next to $CONFIG)"
+    echo "set CRI registry config_path = '$CERTS_DIR' (backup kept next to $CONFIG)"
     CHANGED=1
 }
 

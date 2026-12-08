@@ -95,7 +95,7 @@ mylar_host      = "mylar.home"
 # Generate passwords with: openssl rand -base64 48
 # =============================================================================
 
-# netscan_postgres_image_tag   = "16.6-2"
+# netscan_postgres_image_tag   = "16.6-3"
 netscan_db_superuser_password  = "generate-with-openssl-rand-base64-48"
 netscan_db_owner_password      = "generate-with-openssl-rand-base64-48"
 netscan_db_web_password        = "generate-with-openssl-rand-base64-48"

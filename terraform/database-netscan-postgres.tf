@@ -186,6 +186,9 @@ resource "kubernetes_stateful_set" "netscan_postgres" {
           run_as_non_root        = true
           fs_group               = 999
           fs_group_change_policy = "OnRootMismatch"
+          # The exporter image keeps its binary in /etc/pgbackrest (0750,
+          # group 2001); this group lets UID 999 execute it.
+          supplemental_groups = [2001]
 
           seccomp_profile {
             type = "RuntimeDefault"
@@ -229,7 +232,7 @@ resource "kubernetes_stateful_set" "netscan_postgres" {
           name  = "postgres"
           image = local.netscan_postgres_image
 
-          # ENTRYPOINT is docker-entrypoint.sh; these replace CMD.
+          # ENTRYPOINT is tini -- docker-entrypoint.sh; these replace CMD.
           args = [
             "postgres",
             "-c", "archive_mode=on",
