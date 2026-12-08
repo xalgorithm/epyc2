@@ -724,6 +724,14 @@ resource "kubernetes_stateful_set" "netscan_postgres" {
       }
     }
   }
+
+  # `kubectl rollout restart` stamps this annotation; restarts are routine,
+  # so Terraform should not revert it.
+  lifecycle {
+    ignore_changes = [
+      spec[0].template[0].metadata[0].annotations["kubectl.kubernetes.io/restartedAt"],
+    ]
+  }
 }
 
 # --- NetworkPolicy -------------------------------------------------------------
