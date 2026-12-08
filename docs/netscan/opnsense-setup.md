@@ -26,10 +26,11 @@ Check which DHCP server OPNsense runs: Services > ISC DHCPv4, Kea DHCP, or
 Dnsmasq DNS & DHCP. Grant the matching lease privilege (ISC: "Services: DHCP
 leases"; Kea: the Kea leases privilege).
 
-The scanner calls `/api/kea/leases4/search` first and falls back to the ISC
-endpoint only on HTTP 404. A 403 (missing Kea privilege) is not a fallback:
-leases are skipped with only a log line. Dnsmasq DHCP leases are NOT supported
-by scanner 0.1.1; with Dnsmasq, hostnames come only from PTR/mDNS/NetBIOS.
+The scanner (0.1.2+) calls `/api/kea/leases4/search` first and falls back to
+the ISC endpoint when Kea is missing (404), forbidden (401/403) or returns no
+leases, so only the privilege for the DHCP server you actually run is needed.
+Dnsmasq DHCP leases are NOT supported; with Dnsmasq, hostnames come only from
+PTR/mDNS/NetBIOS.
 
 ## Hostname accepted by the OPNsense GUI
 
