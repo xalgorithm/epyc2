@@ -58,9 +58,11 @@ resource "kubernetes_cron_job_v1" "netscan_verify" {
             }
 
             container {
-              name    = "verify"
-              image   = local.netscan_postgres_image
-              command = ["/opt/netscan/verify-restore.sh"]
+              name  = "verify"
+              image = local.netscan_postgres_image
+              # tini as PID 1: forwards SIGTERM at the deadline and reaps the
+              # restored postmaster and pgBackRest workers.
+              command = ["/usr/bin/tini", "--", "/opt/netscan/verify-restore.sh"]
 
               env {
                 name  = "TZ"
@@ -104,7 +106,7 @@ resource "kubernetes_cron_job_v1" "netscan_verify" {
               }
 
               resources {
-                requests = { cpu = "250m", memory = "512Mi" }
+                requests = { cpu = "250m", memory = "512Mi", "ephemeral-storage" = "11Gi" }
                 limits   = { cpu = "2", memory = "2Gi" }
               }
 
@@ -270,7 +272,7 @@ resource "kubernetes_cron_job_v1" "netscan_watchdog" {
             container {
               name    = "watchdog"
               image   = local.netscan_postgres_image
-              command = ["/opt/netscan/watchdog.sh"]
+              command = ["/usr/bin/tini", "--", "/opt/netscan/watchdog.sh"]
 
               env {
                 name  = "TZ"
