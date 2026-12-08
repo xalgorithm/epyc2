@@ -2,9 +2,8 @@
 # (terraform.tfvars, netscan.auto.tfvars, netscan-generated.auto.tfvars).
 # Never commit values for anything marked sensitive.
 #
-# The non-secret app settings (netscan_version, networks, OPNsense URL and
-# certificate pin, local interface, deep-scan exclude) are added with the
-# scanner/web deployment.
+# Non-secret app settings (netscan_version, networks, OPNsense URL, local
+# interface, deep-scan exclude) are at the end of this file.
 
 # --- Postgres image -----------------------------------------------------------
 
@@ -90,4 +89,42 @@ variable "netscan_nvd_api_key" {
   type        = string
   sensitive   = true
   default     = ""
+}
+
+# --- App settings (non-secret; consumed by applications-netscan.tf) -------------
+
+variable "netscan_version" {
+  description = "Tag of the netscan-scanner and netscan-web images in the in-cluster registry"
+  type        = string
+  default     = "0.1.1"
+}
+
+variable "netscan_networks" {
+  description = "Scanner networks as comma-separated CIDR=mode pairs (mode: scan or inventory)"
+  type        = string
+  default     = "192.168.0.0/24=scan"
+}
+
+variable "netscan_local_interface" {
+  description = "NIC on the scanner node used for local ARP/neighbour lookups (wheeljack)"
+  type        = string
+  default     = "eth0"
+}
+
+variable "netscan_deep_exclude" {
+  description = "Comma-separated IPs excluded from the nightly deep scan (empty: none)"
+  type        = string
+  default     = ""
+}
+
+variable "netscan_opnsense_url" {
+  description = "OPNsense API base URL. Must name a host (not an IP) when netscan_opnsense_connect_addr is set; its Let's Encrypt cert is verified normally, so there is no cert pin."
+  type        = string
+  default     = "https://home.xalg.im"
+}
+
+variable "netscan_opnsense_connect_addr" {
+  description = "IP the scanner connects to for OPNsense while still verifying the cert for the URL host (empty: resolve the URL host normally)"
+  type        = string
+  default     = "192.168.0.1"
 }
