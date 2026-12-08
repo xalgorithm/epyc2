@@ -21,7 +21,9 @@ locals {
   netscan_db_host = "netscan-postgres.${local.netscan_namespace}.svc"
   netscan_pgdata  = "/var/lib/postgresql/data/pgdata"
 
-  # Must stay in step with docker/postgres/test/pgbackrest.conf in netscan2.
+  # Same [global] settings as docker/postgres/test/pgbackrest.conf in netscan2,
+  # except pg1-path: it is intentionally .../data/pgdata here (PGDATA is a
+  # subdirectory of the PVC mount), not /var/lib/postgresql/data as in the test.
   # The cipher passphrase is never in this file: it comes only from
   # PGBACKREST_REPO1_CIPHER_PASS.
   netscan_pgbackrest_conf = <<-EOT

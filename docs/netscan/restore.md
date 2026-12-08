@@ -145,8 +145,14 @@ k -n netscan exec netscan-postgres-0 -c postgres -- \
 k -n netscan exec netscan-postgres-0 -c backup-agent -- pgbackrest --stanza=netscan check
 ```
 
-If the PGDATA directory is missing entirely, drop `--delta` (pgBackRest then
-requires an empty target directory).
+If the PGDATA directory is missing entirely (or you wiped it), pgBackRest
+still needs pg1-path to EXIST. Create it empty, then restore without
+`--delta`:
+
+```bash
+k -n netscan exec netscan-restore -- mkdir -p -m 0700 /var/lib/postgresql/data/pgdata
+k -n netscan exec netscan-restore -- pgbackrest --stanza=netscan restore
+```
 
 ---
 
@@ -252,8 +258,10 @@ EOF
 k apply --dry-run=client -f /tmp/netscan-pvc.yaml
 k apply -f /tmp/netscan-pvc.yaml
 
-# 5. Restore pod on the new node (section 1 with NODE=$NEW). The PGDATA
-#    directory does not exist yet, so no --delta.
+# 5. Restore pod on the new node (section 1 with NODE=$NEW). The new PVC is
+#    empty: pgBackRest needs pg1-path to exist (empty, 0700), so create it,
+#    then restore without --delta.
+k -n netscan exec netscan-restore -- mkdir -p -m 0700 /var/lib/postgresql/data/pgdata
 k -n netscan exec netscan-restore -- pgbackrest --stanza=netscan restore
 #    (or a point-in-time restore as in section 3, without --delta)
 
