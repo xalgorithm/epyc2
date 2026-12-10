@@ -96,7 +96,7 @@ variable "netscan_nvd_api_key" {
 variable "netscan_version" {
   description = "Tag of the netscan-scanner and netscan-web images in the in-cluster registry"
   type        = string
-  default     = "0.1.2"
+  default     = "0.1.3"
 }
 
 variable "netscan_networks" {
