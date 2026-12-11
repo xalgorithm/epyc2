@@ -91,6 +91,24 @@ mimir_host      = "mimir.home"
 mylar_host      = "mylar.home"
 
 # =============================================================================
+# netscan (Postgres + backups) - secrets go ONLY in untracked tfvars files
+# Generate passwords with: openssl rand -base64 48
+# =============================================================================
+
+# netscan_postgres_image_tag   = "16.6-3"
+netscan_db_superuser_password  = "generate-with-openssl-rand-base64-48"
+netscan_db_owner_password      = "generate-with-openssl-rand-base64-48"
+netscan_db_web_password        = "generate-with-openssl-rand-base64-48"
+netscan_db_backup_password     = "generate-with-openssl-rand-base64-48"
+netscan_pgbackrest_cipher_pass = "64-or-more-random-characters-keep-a-copy-offline-or-all-backups-are-lost"
+netscan_telegram_bot_token     = "123456:your-telegram-bot-token"
+netscan_telegram_chat_id       = "your-telegram-chat-id"
+netscan_opnsense_key           = "your-opnsense-api-key"
+netscan_opnsense_secret        = "your-opnsense-api-secret"
+netscan_admin_initial_password = "generate-with-openssl-rand-base64-48"
+# netscan_nvd_api_key          = ""  # optional
+
+# =============================================================================
 # VM Resource Configuration (Optional - defaults provided)
 # =============================================================================
 
