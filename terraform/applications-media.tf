@@ -574,6 +574,8 @@ resource "kubernetes_service" "radarr" {
 #   /config        -> 192.168.0.2:/volume1/Apps/mylar (mylar.db, config.ini)
 #   /comics        -> 192.168.0.3:/mnt/red-nas/comics/Comics (library, destination_dir)
 #   /nzb-downloads -> 192.168.0.2:/volume2/Downloads/sabnzbd/comics (SABnzbd "comics" category)
+#   /dupes         -> 192.168.0.2:/volume2/Downloads/sabnzbd/comics-dupes (duplicate_dump; kept outside
+#                     /nzb-downloads so the folder monitor does not rescan its own duplicates)
 
 resource "kubernetes_deployment" "mylar" {
   depends_on       = [kubernetes_namespace.media]
@@ -683,6 +685,11 @@ resource "kubernetes_deployment" "mylar" {
             mount_path = "/downloads"
           }
 
+          volume_mount {
+            name       = "mylar-dupes"
+            mount_path = "/dupes"
+          }
+
           # Large library scans can block the web UI, so probes are lenient
           liveness_probe {
             tcp_socket {
@@ -735,6 +742,14 @@ resource "kubernetes_deployment" "mylar" {
           nfs {
             server = var.nfs_storage_server
             path   = "${var.nfs_storage_path}/mylar-downloads"
+          }
+        }
+
+        volume {
+          name = "mylar-dupes"
+          nfs {
+            server = "192.168.0.2"
+            path   = "/volume2/Downloads/sabnzbd/comics-dupes"
           }
         }
       }
